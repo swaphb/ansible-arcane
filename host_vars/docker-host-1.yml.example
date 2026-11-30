@@ -1,0 +1,16 @@
+---
+# Per-host overrides for an arcane_agents inventory host. Copy to
+# host_vars/<inventory hostname>.yml, fill in real values, then encrypt:
+#   ansible-vault encrypt host_vars/<inventory hostname>.yml
+# Variables here override group_vars/arcane_agents.yml for this host only.
+
+# Enrollment token (arc_etkn_...) or agent API key (arc_...).
+arcane_agent_token: ""
+
+# Pangolin machine client credentials (one client per host is recommended so a
+# single host can be revoked independently).
+arcane_agent_pangolin_client_id: ""
+arcane_agent_pangolin_client_secret: ""
+
+# Other optional per-host overrides:
+# arcane_agent_lxc_mode: true

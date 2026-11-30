@@ -75,7 +75,7 @@ Target hosts:
    $EDITOR group_vars/arcane_agents.yml
    ```
 
-2. Encrypt `group_vars/arcane_agents.yml` (and any `host_vars/*.yml` containing per-host tokens) with Ansible Vault:
+2. Encrypt `group_vars/arcane_agents.yml` with Ansible Vault. Per-host secrets go in encrypted `host_vars` files, covered in Per-host variables below:
 
    ```bash
    ansible-vault encrypt group_vars/arcane_agents.yml
@@ -93,6 +93,37 @@ By default, `roles/arcane_agent` runs `docker.io/fosrl/pangolin-cli` (`0.23.0`) 
 
 > [!IMPORTANT]
 > When `arcane_agent_pangolin_enabled: true`, the target host must expose `/dev/net/tun`. On Proxmox LXC, pass the device through from the Proxmox host with `pct set <CTID> --dev0 /dev/net/tun`. For Proxmox LXC agent targets, set `arcane_agent_lxc_mode: true` to configure `pid: host` and mount `/proc:/proc`.
+
+#### Per-host variables
+
+Variables in `host_vars/<inventory hostname>.yml` apply to one host and override the same variable in `group_vars/arcane_agents.yml`. Use them for values that differ per host: `arcane_agent_token`, `arcane_agent_pangolin_client_id`, `arcane_agent_pangolin_client_secret`, and `arcane_agent_lxc_mode`. Ansible loads the file automatically, so no flag or playbook change is needed.
+
+1. Create the Pangolin machine client for the host first (Clients, then Machine, then Create Client). Copy the ID and secret immediately, because the secret is shown only once. Use one client per host so a single host can be revoked without affecting the others, and do not reuse the Arcane Manager's client, since two machines connecting with the same credentials displace each other.
+2. Copy the example, naming the file after the host as it appears in `inventory/agents.yml` (the inventory hostname, not the IP address):
+
+   ```bash
+   cp host_vars/docker-host-1.yml.example host_vars/docker-host-1.yml
+   $EDITOR host_vars/docker-host-1.yml
+   ansible-vault encrypt host_vars/docker-host-1.yml
+   ```
+
+3. Confirm the merged values without deploying. This prints the host's variables, secrets included, so run it only in a private terminal:
+
+   ```bash
+   ansible-inventory -i inventory/agents.yml --host docker-host-1 --ask-vault-pass
+   ```
+
+`host_vars/*.yml` is gitignored, so only the `.example` file is committed. Variables set inline on a host in `inventory/agents.yml` sit at the same precedence level as `host_vars` or slightly higher, so avoid defining the same variable in both places. The Pangolin machine client also needs a role that grants access to the Arcane Manager resource, or the sidecar connects but the agent cannot reach the manager.
+
+#### Troubleshooting agent connectivity
+
+The role creates `/opt/arcane-agent` as `root:root` with mode `0750` and writes `compose.yml` with mode `0600`, because it contains secrets. Inspect it with `sudo`:
+
+```bash
+sudo sh -c 'cd /opt/arcane-agent && docker compose ps -a && docker compose logs --tail=60 --no-color'
+```
+
+A sidecar log line of `No olm found with that olmId` means the Pangolin server has no machine client with the configured `arcane_agent_pangolin_client_id`. Check the ID against Clients, then Machine in the Pangolin dashboard, and confirm `arcane_agent_pangolin_endpoint` is the same server where the client was created.
 
 ## Manager deployment modes
 
@@ -204,15 +235,15 @@ arcane_pangolin_client_secret: "{{ vault_arcane_pangolin_client_secret }}"
 | `arcane_agent_version` | `v3.2.0` | Pinned `ghcr.io/getarcaneapp/agent` image tag |
 | `arcane_agent_base_dir` | `/opt/arcane-agent` | Root directory for the agent Compose file |
 | `arcane_agent_transport` | `auto` | Manager connection transport (`auto`, `websocket`, or `grpc`) |
-| `arcane_agent_token` | `""` | Enrollment token (`arc_etkn_...`) or agent API key (`arc_...`) |
+| `arcane_agent_token` | `""` | Enrollment token (`arc_etkn_...`) or agent API key (`arc_...`). Can be set per host in `host_vars` |
 | `arcane_agent_manager_api_url` | `""` | Arcane Manager API URL reachable from the agent |
 | `arcane_agent_extra_env` | `{}` | Optional extra environment variables passed to `arcane-agent` |
 | `arcane_agent_pangolin_enabled` | `true` | Route agent traffic through a Pangolin machine client sidecar |
 | `arcane_agent_pangolin_cli_version` | `0.23.0` | Pinned `docker.io/fosrl/pangolin-cli` image tag |
 | `arcane_agent_network_name` | `arcane-agent-pangolin` | Dedicated Docker bridge network name for the Pangolin sidecar |
 | `arcane_agent_pangolin_endpoint` | `""` | Pangolin server URL |
-| `arcane_agent_pangolin_client_id` | `""` | Pangolin machine client ID |
-| `arcane_agent_pangolin_client_secret` | `""` | Pangolin machine client secret |
+| `arcane_agent_pangolin_client_id` | `""` | Pangolin machine client ID. Set per host in `host_vars` |
+| `arcane_agent_pangolin_client_secret` | `""` | Pangolin machine client secret. Set per host in `host_vars` |
 | `arcane_agent_pangolin_override_dns` | `true` | Override container DNS with Pangolin private DNS |
 | `arcane_agent_pangolin_upstream_dns` | `""` | Optional comma-separated upstream DNS servers (`PANGOLIN_UPSTREAM_DNS`) |
 | `arcane_agent_pangolin_match_domains` | `""` | Optional domain patterns for split DNS (`PANGOLIN_MATCH_DOMAINS`) |

@@ -4,6 +4,8 @@ group_vars/arcane_manager.yml
 group_vars/arcane_manager.yml.rendered
 group_vars/arcane_agents.yml
 group_vars/arcane_agents.yml.rendered
+host_vars/*.yml
+host_vars/*.yml.rendered
 *.retry
 inventory/hosts.yml
 inventory/manager.yml
