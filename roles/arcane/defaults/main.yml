@@ -8,7 +8,7 @@ arcane_lxc_mode: true
 arcane_install_docker: true
 
 # Arcane container settings.
-arcane_version: v3.2.0
+arcane_version: v3.2.1
 arcane_base_dir: /opt/arcane
 arcane_projects_dir: /opt/docker
 arcane_builds_dir: ""
@@ -78,7 +78,7 @@ arcane_ufw_rules: []
 # Optional Pangolin Newt sidecar. When enabled, Arcane and Newt share an
 # internal Docker bridge network and publish no ports on the host.
 arcane_newt_enabled: false
-arcane_newt_version: "1.20.1"
+arcane_newt_version: "1.21.0"
 arcane_newt_pangolin_endpoint: ""
 arcane_newt_id: ""
 arcane_newt_secret: ""

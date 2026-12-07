@@ -2,7 +2,7 @@
 
 ## TL;DR
 
-> This repository provides two separate Ansible playbooks and roles with zero external Galaxy dependencies: `arcane-manager.yml` (`roles/arcane`) provisions a non-root `arcane` user, hardens the host with Fail2ban, unattended security updates, and dynamic UFW rules, optionally installs Docker, and deploys [Arcane Manager](https://getarcane.app) (`v3.2.0`) with optional Pangolin Newt (`1.20.1`) and machine client (`0.23.0`) sidecars; `arcane-agents.yml` (`roles/arcane_agent`) bootstraps remote Docker hosts with Arcane Remote Agents (`v3.2.0`) routed through a Pangolin CLI sidecar (`0.23.0`) with DNS override and no published host ports.
+> This repository provides two separate Ansible playbooks and roles with zero external Galaxy dependencies: `arcane-manager.yml` (`roles/arcane`) provisions a non-root `arcane` user, hardens the host with Fail2ban, unattended security updates, and dynamic UFW rules, optionally installs Docker, and deploys [Arcane Manager](https://getarcane.app) (`v3.2.1`) with optional Pangolin Newt (`1.21.0`) and machine client (`0.23.0`) sidecars; `arcane-agents.yml` (`roles/arcane_agent`) bootstraps remote Docker hosts with Arcane Remote Agents (`v3.2.1`) routed through a Pangolin CLI sidecar (`0.23.0`) with DNS override and no published host ports.
 
 ---
 
@@ -173,13 +173,13 @@ make manager-ufw VAULT=1
 
 ## Optional Pangolin Newt exposure and private resource access (Manager)
 
-Set `arcane_newt_enabled: true` to run a Newt sidecar (`1.20.1`) alongside Arcane Manager on an internal `arcane-newt` Docker bridge. In this mode, neither container publishes host ports, `arcane_ufw_allow_arcane_port` defaults to `false`, and Newt credentials are mounted as a root-only Compose secret (`/opt/arcane/secrets/newt-config.json`).
+Set `arcane_newt_enabled: true` to run a Newt sidecar (`1.21.0`) alongside Arcane Manager on an internal `arcane-newt` Docker bridge. In this mode, neither container publishes host ports, `arcane_ufw_allow_arcane_port` defaults to `false`, and Newt credentials are mounted as a root-only Compose secret (`/opt/arcane/secrets/newt-config.json`).
 
 Create a Newt site in Pangolin, point your Pangolin HTTP resource at `arcane:3552`, and set:
 
 ```yaml
 arcane_newt_enabled: true
-arcane_newt_version: "1.20.1"
+arcane_newt_version: "1.21.0"
 arcane_newt_pangolin_endpoint: https://pangolin.example.com
 arcane_newt_id: site-id-from-pangolin
 arcane_newt_secret: "{{ vault_arcane_newt_secret }}"
@@ -204,7 +204,7 @@ arcane_pangolin_client_secret: "{{ vault_arcane_pangolin_client_secret }}"
 |---|---|---|
 | `arcane_lxc_mode` | `true` | `true` for LXC (`/sys/fs/cgroup:ro`), `false` for standard VM (`cgroup: host`) |
 | `arcane_install_docker` | `true` | Install Docker Engine and the Compose v2 plugin from Docker's official APT repository on Debian/Ubuntu |
-| `arcane_version` | `v3.2.0` | Pinned `ghcr.io/getarcaneapp/manager` image tag |
+| `arcane_version` | `v3.2.1` | Pinned `ghcr.io/getarcaneapp/manager` image tag |
 | `arcane_app_url` | `http://<host-ip>:3552` | Public or LAN URL for Arcane |
 | `arcane_port` | `3552` | Host port in direct mode |
 | `arcane_base_dir` | `/opt/arcane` | Root for Compose file and secrets |
@@ -216,7 +216,7 @@ arcane_pangolin_client_secret: "{{ vault_arcane_pangolin_client_secret }}"
 | `arcane_ufw_enabled` | `true` | Enable UFW with default deny incoming and dynamic `arcane_ufw_rules` |
 | `arcane_ufw_rules` | `[]` | Dynamic list of user-supplied UFW rules |
 | `arcane_newt_enabled` | `false` | Isolate Arcane behind a Pangolin Newt connector |
-| `arcane_newt_version` | `1.20.1` | Pinned `docker.io/fosrl/newt` image tag |
+| `arcane_newt_version` | `1.21.0` | Pinned `docker.io/fosrl/newt` image tag |
 | `arcane_newt_pangolin_endpoint` | `""` | Pangolin server URL |
 | `arcane_newt_id` | `""` | Pangolin Newt site ID |
 | `arcane_newt_secret` | `""` | Pangolin Newt site secret |
@@ -232,7 +232,7 @@ arcane_pangolin_client_secret: "{{ vault_arcane_pangolin_client_secret }}"
 |---|---|---|
 | `arcane_agent_lxc_mode` | `false` | `true` for Proxmox LXC (`pid: host` and `/proc:/proc`), `false` for VM or bare-metal |
 | `arcane_agent_install_docker` | `false` | Install Docker Engine and the Compose v2 plugin from Docker's official APT repository on Debian/Ubuntu |
-| `arcane_agent_version` | `v3.2.0` | Pinned `ghcr.io/getarcaneapp/agent` image tag |
+| `arcane_agent_version` | `v3.2.1` | Pinned `ghcr.io/getarcaneapp/agent` image tag |
 | `arcane_agent_base_dir` | `/opt/arcane-agent` | Root directory for the agent Compose file |
 | `arcane_agent_transport` | `auto` | Manager connection transport (`auto`, `websocket`, or `grpc`) |
 | `arcane_agent_token` | `""` | Enrollment token (`arc_etkn_...`) or agent API key (`arc_...`). Can be set per host in `host_vars` |
