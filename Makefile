@@ -9,6 +9,7 @@ AGENTS_USER       ?=
 BOOTSTRAP         ?= 0
 VAULT             ?= 0
 LIMIT             ?=
+CONTAINERD_IMAGE_STORE ?= 0
 EXTRA_ARGS        ?=
 
 ifeq ($(BOOTSTRAP),1)
@@ -29,14 +30,22 @@ else
 LIMIT_FLAGS :=
 endif
 
+ifeq ($(CONTAINERD_IMAGE_STORE),1)
+MANAGER_CIS_FLAGS := -e '{"arcane_containerd_image_store": true}'
+AGENTS_CIS_FLAGS  := -e '{"arcane_agent_containerd_image_store": true}'
+else
+MANAGER_CIS_FLAGS :=
+AGENTS_CIS_FLAGS  :=
+endif
+
 ifneq ($(strip $(AGENTS_USER)),)
 AGENTS_USER_FLAGS := -u $(AGENTS_USER)
 else
 AGENTS_USER_FLAGS :=
 endif
 
-MANAGER_FLAGS := -i $(MANAGER_INVENTORY) -u $(MANAGER_EFFECTIVE_USER) -e ansible_user=$(MANAGER_EFFECTIVE_USER) $(VAULT_FLAGS) $(LIMIT_FLAGS) $(EXTRA_ARGS)
-AGENTS_FLAGS  := -i $(AGENTS_INVENTORY) $(AGENTS_USER_FLAGS) $(VAULT_FLAGS) $(LIMIT_FLAGS) $(EXTRA_ARGS)
+MANAGER_FLAGS := -i $(MANAGER_INVENTORY) -u $(MANAGER_EFFECTIVE_USER) -e ansible_user=$(MANAGER_EFFECTIVE_USER) $(VAULT_FLAGS) $(LIMIT_FLAGS) $(MANAGER_CIS_FLAGS) $(EXTRA_ARGS)
+AGENTS_FLAGS  := -i $(AGENTS_INVENTORY) $(AGENTS_USER_FLAGS) $(VAULT_FLAGS) $(LIMIT_FLAGS) $(AGENTS_CIS_FLAGS) $(EXTRA_ARGS)
 
 .PHONY: help \
 	manager-bootstrap manager-bootstrap-user manager-deploy manager-check manager-ping manager-ufw manager-hardening manager-arcane \
@@ -53,6 +62,7 @@ help: ## Show available targets
 	@echo "  ANSIBLE_USER=...         Override manager SSH user (default: $(ANSIBLE_USER))"
 	@echo "  AGENTS_USER=...          Override remote agent SSH user (default: inventory ansible_user)"
 	@echo "  LIMIT=...                Limit execution to specific hosts or groups (--limit)"
+	@echo "  CONTAINERD_IMAGE_STORE=1 Enable Docker's containerd image store for image patching (restarts Docker)"
 	@echo "  EXTRA_ARGS=...           Pass additional flags to ansible-playbook / ansible"
 
 manager-bootstrap: ## First-time manager bootstrap as root (user, hardening, Docker, Arcane)

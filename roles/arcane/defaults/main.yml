@@ -7,6 +7,15 @@ arcane_lxc_mode: true
 # Optional Docker Engine + Compose v2 bootstrap (Debian/Ubuntu).
 arcane_install_docker: true
 
+# Optional: enable Docker's containerd image store (features.containerd-snapshotter
+# in /etc/docker/daemon.json), which Arcane requires to patch image
+# vulnerabilities. Merges into any existing daemon.json and restarts Docker only
+# when Docker is not already using it. Setting it back to false does not revert
+# daemon.json. Accepts true or false (also the strings "true" and "false").
+arcane_containerd_image_store: false
+# Docker daemon configuration file edited when the flag is enabled.
+arcane_docker_daemon_json_path: /etc/docker/daemon.json
+
 # Arcane container settings.
 arcane_version: v3.2.0
 arcane_base_dir: /opt/arcane

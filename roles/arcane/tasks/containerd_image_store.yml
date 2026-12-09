@@ -1,0 +1,170 @@
+---
+# Enables Docker's containerd image store, which Arcane requires to patch image
+# vulnerabilities. Included from main.yml on every run (tagged always) so the
+# flag is validated and never silently ignored by tag-limited runs.
+- name: Validate containerd image store flag
+  ansible.builtin.assert:
+    that: >-
+      arcane_containerd_image_store is boolean
+      or (arcane_containerd_image_store is string and (arcane_containerd_image_store | lower) in ['true', 'false'])
+    fail_msg: >-
+      arcane_containerd_image_store must be true or false
+      (got '{{ arcane_containerd_image_store }}').
+
+- name: Configure Docker containerd image store
+  when: arcane_containerd_image_store | bool
+  block:
+    - name: Determine whether Docker setup tasks are part of this run
+      ansible.builtin.set_fact:
+        arcane_docker_setup_selected: >-
+          {{
+            ('all' in ansible_run_tags)
+            and ('docker' not in ansible_skip_tags)
+            and ('untagged' not in ansible_skip_tags)
+          }}
+
+    - name: Read active Docker storage backend
+      ansible.builtin.command:
+        argv:
+          - docker
+          - info
+          - --format
+          - "{{ '{{ .DriverStatus }}' }}"
+      register: arcane_docker_backend_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Record whether Docker is reachable and the containerd image store is active
+      ansible.builtin.set_fact:
+        arcane_docker_reachable: "{{ (arcane_docker_backend_probe.rc | default(1)) == 0 }}"
+        arcane_containerd_store_active: >-
+          {{
+            (arcane_docker_backend_probe.rc | default(1)) == 0
+            and 'io.containerd.snapshotter.v1' in (arcane_docker_backend_probe.stdout | default(''))
+          }}
+
+    - name: Require Docker setup tasks to activate the containerd image store
+      ansible.builtin.assert:
+        that: arcane_docker_setup_selected or arcane_containerd_store_active or not arcane_docker_reachable
+        fail_msg: >-
+          arcane_containerd_image_store is true but Docker is not using the
+          containerd image store, and this run excludes the Docker setup tasks
+          (tags: {{ ansible_run_tags }}, skipped: {{ ansible_skip_tags }}).
+          Run the full playbook once (make manager-deploy or make agents-deploy)
+          to enable it, or set arcane_containerd_image_store to false.
+
+    - name: Activate the containerd image store
+      when: arcane_docker_setup_selected
+      block:
+        - name: Check for existing Docker daemon configuration
+          ansible.builtin.stat:
+            path: "{{ arcane_docker_daemon_json_path }}"
+          register: arcane_docker_daemon_json_stat
+
+        - name: Ensure Docker configuration directory exists
+          ansible.builtin.file:
+            path: "{{ arcane_docker_daemon_json_path | dirname }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+          when: not arcane_docker_daemon_json_stat.stat.exists
+
+        # daemon.json can hold authenticated proxy URLs or logging credentials,
+        # so every task that handles its contents uses no_log and the write
+        # suppresses diffs. Only non-secret booleans are reported.
+        - name: Read existing Docker daemon configuration
+          ansible.builtin.slurp:
+            src: "{{ arcane_docker_daemon_json_path }}"
+          register: arcane_docker_daemon_json_raw
+          no_log: true
+          when: arcane_docker_daemon_json_stat.stat.exists
+
+        - name: Parse existing Docker daemon configuration (fails if it is not valid JSON)
+          ansible.builtin.set_fact:
+            arcane_docker_daemon_config: >-
+              {{
+                (arcane_docker_daemon_json_raw.content | b64decode | from_json)
+                if (arcane_docker_daemon_json_stat.stat.exists and (arcane_docker_daemon_json_raw.content | b64decode | trim | length > 0))
+                else {}
+              }}
+          no_log: true
+
+        - name: Merge containerd-snapshotter feature into Docker daemon configuration
+          ansible.builtin.set_fact:
+            arcane_docker_daemon_config_is_object: "{{ arcane_docker_daemon_config is mapping }}"
+            arcane_docker_daemon_config_desired: >-
+              {{
+                (arcane_docker_daemon_config | combine({'features': {'containerd-snapshotter': true}}, recursive=true))
+                if (arcane_docker_daemon_config is mapping)
+                else {}
+              }}
+            arcane_docker_daemon_json_needs_update: >-
+              {{
+                (arcane_docker_daemon_config is mapping)
+                and (arcane_docker_daemon_config | combine({'features': {'containerd-snapshotter': true}}, recursive=true)) != arcane_docker_daemon_config
+              }}
+          no_log: true
+
+        - name: Require Docker daemon configuration to be a JSON object
+          ansible.builtin.assert:
+            that: arcane_docker_daemon_config_is_object
+            fail_msg: "{{ arcane_docker_daemon_json_path }} must contain a JSON object (contents not shown)."
+            quiet: true
+
+        - name: Report containerd image store activation plan
+          ansible.builtin.debug:
+            msg: >-
+              containerd-snapshotter setting {{ 'will be added to' if arcane_docker_daemon_json_needs_update else 'already present in' }}
+              {{ arcane_docker_daemon_json_path }}; Docker restart {{ 'needed' if not arcane_containerd_store_active else 'not needed' }}.
+
+        # Keeps the existing file's owner, group, and mode; a new file is created
+        # root-only.
+        - name: Write Docker daemon configuration with containerd image store enabled
+          ansible.builtin.copy:
+            dest: "{{ arcane_docker_daemon_json_path }}"
+            content: "{{ arcane_docker_daemon_config_desired | to_nice_json(indent=2) }}\n"
+            owner: "{{ arcane_docker_daemon_json_stat.stat.pw_name if arcane_docker_daemon_json_stat.stat.exists else 'root' }}"
+            group: "{{ arcane_docker_daemon_json_stat.stat.gr_name if arcane_docker_daemon_json_stat.stat.exists else 'root' }}"
+            mode: "{{ arcane_docker_daemon_json_stat.stat.mode if arcane_docker_daemon_json_stat.stat.exists else '0600' }}"
+          no_log: true
+          diff: false
+          when: arcane_docker_daemon_json_needs_update
+
+        # Decided from the live backend, not from whether the file changed, so a
+        # run interrupted after writing daemon.json still restarts Docker on retry,
+        # and a host already on the containerd store is never restarted.
+        - name: Request Docker restart to activate the containerd image store
+          ansible.builtin.debug:
+            msg: Docker is not using the containerd image store; restarting Docker.
+          changed_when: true
+          notify: Restart Docker
+          when: not arcane_containerd_store_active
+
+        - name: Restart Docker before deploying Compose stacks
+          ansible.builtin.meta: flush_handlers
+
+        - name: Read Docker storage backend after activation
+          ansible.builtin.command:
+            argv:
+              - docker
+              - info
+              - --format
+              - "{{ '{{ .DriverStatus }}' }}"
+          register: arcane_docker_driver_status
+          changed_when: false
+          retries: 10
+          delay: 3
+          until: arcane_docker_driver_status.rc == 0
+          when: not ansible_check_mode
+
+        - name: Require Docker to use the containerd image store
+          ansible.builtin.assert:
+            that: "'io.containerd.snapshotter.v1' in arcane_docker_driver_status.stdout"
+            fail_msg: >-
+              Docker is not using the containerd image store after enabling
+              features.containerd-snapshotter in {{ arcane_docker_daemon_json_path }};
+              docker info reported DriverStatus '{{ arcane_docker_driver_status.stdout | trim }}'.
+              Check 'journalctl -u docker' on the host.
+          when: not ansible_check_mode

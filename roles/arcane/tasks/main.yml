@@ -69,6 +69,13 @@
   ansible.builtin.include_tasks: docker.yml
   tags: [docker]
 
+- name: Configure Docker containerd image store
+  ansible.builtin.include_tasks:
+    file: containerd_image_store.yml
+    apply:
+      tags: [always]
+  tags: [always]
+
 - name: Configure host security hardening
   ansible.builtin.include_tasks: hardening.yml
   tags: [hardening]

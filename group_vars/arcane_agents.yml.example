@@ -8,6 +8,11 @@ arcane_agent_lxc_mode: false
 # Keep false on existing Docker hosts.
 arcane_agent_install_docker: false
 
+# Optional: enable Docker's containerd image store so Arcane can patch image
+# vulnerabilities on this host. Restarts Docker once and hides images and
+# containers created with the previous storage driver; see the README first.
+arcane_agent_containerd_image_store: false
+
 # Keep these pins synchronized with the matching README entries. The scheduled
 # Gitea Action proposes release updates in a reviewable pull request.
 arcane_agent_version: v3.2.0

@@ -8,6 +8,15 @@ arcane_agent_lxc_mode: false
 # Defaults to false because remote targets are typically existing Docker hosts.
 arcane_agent_install_docker: false
 
+# Optional: enable Docker's containerd image store (features.containerd-snapshotter
+# in /etc/docker/daemon.json), which Arcane requires to patch image
+# vulnerabilities. Merges into any existing daemon.json and restarts Docker only
+# when Docker is not already using it. Setting it back to false does not revert
+# daemon.json. Accepts true or false (also the strings "true" and "false").
+arcane_agent_containerd_image_store: false
+# Docker daemon configuration file edited when the flag is enabled.
+arcane_agent_docker_daemon_json_path: /etc/docker/daemon.json
+
 # Arcane Remote Agent container settings.
 arcane_agent_version: v3.2.0
 arcane_agent_base_dir: /opt/arcane-agent

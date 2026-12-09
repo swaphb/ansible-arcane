@@ -196,6 +196,35 @@ arcane_pangolin_client_id: machine-client-id-from-pangolin
 arcane_pangolin_client_secret: "{{ vault_arcane_pangolin_client_secret }}"
 ```
 
+## Optional containerd image store for image patching
+
+Arcane's image vulnerability patching requires Docker's containerd image store. Set `arcane_containerd_image_store: true` for manager hosts or `arcane_agent_containerd_image_store: true` for agent hosts to enable it. Both default to `false`, which leaves `/etc/docker/daemon.json` and the Docker service untouched.
+
+The flag accepts `true` or `false`, including the strings `"true"` and `"false"` that `-e` produces, and the run fails on any other value. When enabled, the role runs these steps after its Docker setup tasks, so Docker is already installed (`arcane_install_docker` or `arcane_agent_install_docker`) or found running, and before any Compose stack is started:
+
+1. Asks Docker which storage backend is active with `docker info --format '{{ .DriverStatus }}'`.
+2. Reads `/etc/docker/daemon.json` (`arcane_docker_daemon_json_path` or `arcane_agent_docker_daemon_json_path`) if it exists, merges `"features": {"containerd-snapshotter": true}` into it, and keeps every other key. The file is written only when the merged result differs, and is then rewritten as indented JSON. An existing file keeps its owner, group, and mode, so a root-only `0600` file stays root-only; a new file is created as `root:root` with mode `0600`. The run fails if the existing file is not a JSON object. Because `daemon.json` can hold authenticated proxy URLs or logging credentials, the tasks that read, merge, and write it use `no_log` and suppress diffs, so its contents never appear in Ansible output, including `make manager-check` or `make agents-check` (`--check --diff`) and verbose runs. The role reports only whether the setting will be added and whether a restart is needed.
+3. Restarts Docker through a handler when the containerd image store is not already active, and flushes handlers immediately so the restart completes before the Arcane Manager or agent stack is deployed. The decision uses the live backend rather than whether the file changed, so a retry after an interrupted run, or a host where the setting was written by hand without a restart, still gets the restart. A host already on the containerd image store, such as a fresh Docker Engine 29.0+ install, is never restarted; the setting is only written to pin it.
+4. Checks that `docker info` reports `io.containerd.snapshotter.v1` and fails the run otherwise.
+
+The check runs on every run, including tag-limited ones such as `make manager-arcane`, `make manager-ufw`, or `--tags agent`, which skip the Docker setup tasks. Those runs pass when the containerd image store is already active or Docker is not installed yet, and fail with a clear message when Docker is running on another backend, because activating it needs the Docker setup tasks. Run the full playbook (`make manager-deploy` or `make agents-deploy`) once to activate it.
+
+Enable it for a single run from the command line with the `CONTAINERD_IMAGE_STORE` Makefile toggle, or pass the variable yourself through `EXTRA_ARGS`:
+
+```bash
+make manager-deploy CONTAINERD_IMAGE_STORE=1 VAULT=1
+make agents-deploy CONTAINERD_IMAGE_STORE=1 VAULT=1
+make agents-deploy VAULT=1 EXTRA_ARGS='-e arcane_agent_containerd_image_store=true'
+```
+
+Setting the variable back to `false` does not remove the setting from `daemon.json`, because switching back would hide every image and container created since. To revert, delete the `containerd-snapshotter` entry from `/etc/docker/daemon.json` by hand and restart Docker.
+
+> [!WARNING]
+> Per Docker's [containerd image store documentation](https://docs.docker.com/engine/storage/containerd/), switching storage backends hides the images and containers created with the other backend. On an existing Docker host that uses `overlay2`, they stay on disk but Docker shows them as missing until you switch back, so other containers on the host must be recreated and their images pulled again. Push local-only images to a registry or export them with `docker save` first. The role's own `docker compose up` step recreates the Arcane Manager or agent containers afterwards. Docker's page describes images and containers as hidden and does not mention named volumes, so back up the `arcane-data` or `arcane-agent-data` volume before switching as a precaution. The activating run also restarts Docker, which briefly stops every container on the host.
+
+> [!NOTE]
+> Docker Engine 29.0 and later uses the containerd image store by default on fresh installations, but upgraded hosts keep `overlay2` until it is enabled. On a fresh 29.0+ host the backend is already active, so the role writes the setting without restarting Docker. Docker's documentation does not cover LXC, and this setting has not been verified on Proxmox LXC targets, so enable it on one LXC host first. The `docker info` check fails the run if Docker does not switch.
+
 ## Key variables
 
 ### Manager role (`roles/arcane`)
@@ -204,6 +233,8 @@ arcane_pangolin_client_secret: "{{ vault_arcane_pangolin_client_secret }}"
 |---|---|---|
 | `arcane_lxc_mode` | `true` | `true` for LXC (`/sys/fs/cgroup:ro`), `false` for standard VM (`cgroup: host`) |
 | `arcane_install_docker` | `true` | Install Docker Engine and the Compose v2 plugin from Docker's official APT repository on Debian/Ubuntu |
+| `arcane_containerd_image_store` | `false` | Enable Docker's containerd image store in `/etc/docker/daemon.json` so Arcane can patch image vulnerabilities (restarts Docker when it is not already active) |
+| `arcane_docker_daemon_json_path` | `/etc/docker/daemon.json` | Docker daemon configuration file edited when the containerd image store is enabled |
 | `arcane_version` | `v3.2.0` | Pinned `ghcr.io/getarcaneapp/manager` image tag |
 | `arcane_app_url` | `http://<host-ip>:3552` | Public or LAN URL for Arcane |
 | `arcane_port` | `3552` | Host port in direct mode |
@@ -232,6 +263,8 @@ arcane_pangolin_client_secret: "{{ vault_arcane_pangolin_client_secret }}"
 |---|---|---|
 | `arcane_agent_lxc_mode` | `false` | `true` for Proxmox LXC (`pid: host` and `/proc:/proc`), `false` for VM or bare-metal |
 | `arcane_agent_install_docker` | `false` | Install Docker Engine and the Compose v2 plugin from Docker's official APT repository on Debian/Ubuntu |
+| `arcane_agent_containerd_image_store` | `false` | Enable Docker's containerd image store in `/etc/docker/daemon.json` so Arcane can patch image vulnerabilities (restarts Docker when it is not already active) |
+| `arcane_agent_docker_daemon_json_path` | `/etc/docker/daemon.json` | Docker daemon configuration file edited when the containerd image store is enabled |
 | `arcane_agent_version` | `v3.2.0` | Pinned `ghcr.io/getarcaneapp/agent` image tag |
 | `arcane_agent_base_dir` | `/opt/arcane-agent` | Root directory for the agent Compose file |
 | `arcane_agent_transport` | `auto` | Manager connection transport (`auto`, `websocket`, or `grpc`) |

@@ -4,3 +4,8 @@
     cmd: docker compose up -d --remove-orphans
     chdir: "{{ arcane_agent_base_dir }}"
   changed_when: true
+
+- name: Restart Docker
+  ansible.builtin.service:
+    name: docker
+    state: restarted
