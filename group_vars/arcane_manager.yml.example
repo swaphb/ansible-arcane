@@ -14,7 +14,7 @@ arcane_containerd_image_store: false
 
 # Keep these pins synchronized with the matching README entries. The scheduled
 # Gitea Action proposes release updates in a reviewable pull request.
-arcane_version: v3.2.0
+arcane_version: v3.4.2
 
 # Public or LAN URL used to reach Arcane (e.g. https://arcane.example.com or
 # http://192.168.1.120:3552).
@@ -83,7 +83,7 @@ arcane_ufw_rules: []
 # Optional: expose Arcane through an existing Pangolin server via Newt.
 # Create a Newt site in Pangolin first and copy its three values here.
 arcane_newt_enabled: false
-arcane_newt_version: "1.20.1"
+arcane_newt_version: "1.22.2"
 arcane_newt_pangolin_endpoint: https://pangolin.example.com
 arcane_newt_id: ""
 arcane_newt_secret: ""
@@ -92,7 +92,7 @@ arcane_newt_secret: ""
 # (for example remote Docker sockets or remote Arcane agents). Requires
 # /dev/net/tun (on Proxmox LXC: `pct set <CTID> --dev0 /dev/net/tun`).
 arcane_pangolin_client_enabled: false
-arcane_pangolin_cli_version: "0.23.0"
+arcane_pangolin_cli_version: "0.24.3"
 arcane_pangolin_client_endpoint: "{{ arcane_newt_pangolin_endpoint }}"
 arcane_pangolin_client_id: ""
 arcane_pangolin_client_secret: ""

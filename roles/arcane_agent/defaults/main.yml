@@ -18,7 +18,7 @@ arcane_agent_containerd_image_store: false
 arcane_agent_docker_daemon_json_path: /etc/docker/daemon.json
 
 # Arcane Remote Agent container settings.
-arcane_agent_version: v3.2.0
+arcane_agent_version: v3.4.2
 arcane_agent_base_dir: /opt/arcane-agent
 arcane_agent_transport: auto
 arcane_agent_token: ""
@@ -30,7 +30,7 @@ arcane_agent_extra_env: {}
 # so all Arcane Manager traffic traverses the WireGuard tunnel and uses
 # Pangolin's overridden DNS resolver without publishing any host ports.
 arcane_agent_pangolin_enabled: true
-arcane_agent_pangolin_cli_version: "0.23.0"
+arcane_agent_pangolin_cli_version: "0.24.3"
 arcane_agent_network_name: arcane-agent-pangolin
 arcane_agent_pangolin_endpoint: ""
 arcane_agent_pangolin_client_id: ""

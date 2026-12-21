@@ -2,7 +2,7 @@
 
 ## TL;DR
 
-> This repository provides two separate Ansible playbooks and roles with zero external Galaxy dependencies: `arcane-manager.yml` (`roles/arcane`) provisions a non-root `arcane` user, hardens the host with Fail2ban, unattended security updates, and dynamic UFW rules, optionally installs Docker, and deploys [Arcane Manager](https://getarcane.app) (`v3.2.0`) with optional Pangolin Newt (`1.20.1`) and machine client (`0.23.0`) sidecars; `arcane-agents.yml` (`roles/arcane_agent`) bootstraps remote Docker hosts with Arcane Remote Agents (`v3.2.0`) routed through a Pangolin CLI sidecar (`0.23.0`) with DNS override and no published host ports.
+> This repository provides two separate Ansible playbooks and roles with zero external Galaxy dependencies: `arcane-manager.yml` (`roles/arcane`) provisions a non-root `arcane` user, hardens the host with Fail2ban, unattended security updates, and dynamic UFW rules, optionally installs Docker, and deploys [Arcane Manager](https://getarcane.app) (`v3.4.2`) with optional Pangolin Newt (`1.22.2`) and machine client (`0.24.3`) sidecars; `arcane-agents.yml` (`roles/arcane_agent`) bootstraps remote Docker hosts with Arcane Remote Agents (`v3.4.2`) routed through a Pangolin CLI sidecar (`0.24.3`) with DNS override and no published host ports.
 
 ---
 
@@ -89,7 +89,7 @@ Target hosts:
    make agents-deploy VAULT=1
    ```
 
-By default, `roles/arcane_agent` runs `docker.io/fosrl/pangolin-cli` (`0.23.0`) on a dedicated `arcane-agent-pangolin` Docker bridge network with DNS override enabled (`--override-dns=true` and `PANGOLIN_OVERRIDE_DNS: "true"`). `arcane-agent` attaches via `network_mode: "service:pangolin-client"` so all traffic to the Arcane Manager traverses the WireGuard tunnel and uses Pangolin's DNS resolver without publishing any host ports. The role persists the agent's encrypted key in the `arcane-agent-data` named volume and verifies that the `arcane-agent` container reaches and remains in the `running` state without restarting.
+By default, `roles/arcane_agent` runs `docker.io/fosrl/pangolin-cli` (`0.24.3`) on a dedicated `arcane-agent-pangolin` Docker bridge network with DNS override enabled (`--override-dns=true` and `PANGOLIN_OVERRIDE_DNS: "true"`). `arcane-agent` attaches via `network_mode: "service:pangolin-client"` so all traffic to the Arcane Manager traverses the WireGuard tunnel and uses Pangolin's DNS resolver without publishing any host ports. The role persists the agent's encrypted key in the `arcane-agent-data` named volume and verifies that the `arcane-agent` container reaches and remains in the `running` state without restarting.
 
 > [!IMPORTANT]
 > When `arcane_agent_pangolin_enabled: true`, the target host must expose `/dev/net/tun`. On Proxmox LXC, pass the device through from the Proxmox host with `pct set <CTID> --dev0 /dev/net/tun`. For Proxmox LXC agent targets, set `arcane_agent_lxc_mode: true` to configure `pid: host` and mount `/proc:/proc`.
@@ -173,24 +173,24 @@ make manager-ufw VAULT=1
 
 ## Optional Pangolin Newt exposure and private resource access (Manager)
 
-Set `arcane_newt_enabled: true` to run a Newt sidecar (`1.20.1`) alongside Arcane Manager on an internal `arcane-newt` Docker bridge. In this mode, neither container publishes host ports, `arcane_ufw_allow_arcane_port` defaults to `false`, and Newt credentials are mounted as a root-only Compose secret (`/opt/arcane/secrets/newt-config.json`).
+Set `arcane_newt_enabled: true` to run a Newt sidecar (`1.22.2`) alongside Arcane Manager on an internal `arcane-newt` Docker bridge. In this mode, neither container publishes host ports, `arcane_ufw_allow_arcane_port` defaults to `false`, and Newt credentials are mounted as a root-only Compose secret (`/opt/arcane/secrets/newt-config.json`).
 
 Create a Newt site in Pangolin, point your Pangolin HTTP resource at `arcane:3552`, and set:
 
 ```yaml
 arcane_newt_enabled: true
-arcane_newt_version: "1.20.1"
+arcane_newt_version: "1.22.2"
 arcane_newt_pangolin_endpoint: https://pangolin.example.com
 arcane_newt_id: site-id-from-pangolin
 arcane_newt_secret: "{{ vault_arcane_newt_secret }}"
 arcane_app_url: https://arcane.example.com
 ```
 
-To let Arcane Manager reach remote Pangolin private resources over zero-trust tunnels, enable the Pangolin machine client sidecar (`fosrl/pangolin-cli` pinned to `0.23.0`). Arcane attaches via `network_mode: "service:pangolin-client"` so it shares the WireGuard tunnel and private DNS directly without host networking or published host ports (when Newt is enabled, `pangolin-client` joins `arcane-newt` with the `arcane` network alias so Newt still targets `arcane:3552`):
+To let Arcane Manager reach remote Pangolin private resources over zero-trust tunnels, enable the Pangolin machine client sidecar (`fosrl/pangolin-cli` pinned to `0.24.3`). Arcane attaches via `network_mode: "service:pangolin-client"` so it shares the WireGuard tunnel and private DNS directly without host networking or published host ports (when Newt is enabled, `pangolin-client` joins `arcane-newt` with the `arcane` network alias so Newt still targets `arcane:3552`):
 
 ```yaml
 arcane_pangolin_client_enabled: true
-arcane_pangolin_cli_version: "0.23.0"
+arcane_pangolin_cli_version: "0.24.3"
 arcane_pangolin_client_endpoint: https://pangolin.example.com
 arcane_pangolin_client_id: machine-client-id-from-pangolin
 arcane_pangolin_client_secret: "{{ vault_arcane_pangolin_client_secret }}"
@@ -235,7 +235,7 @@ Setting the variable back to `false` does not remove the setting from `daemon.js
 | `arcane_install_docker` | `true` | Install Docker Engine and the Compose v2 plugin from Docker's official APT repository on Debian/Ubuntu |
 | `arcane_containerd_image_store` | `false` | Enable Docker's containerd image store in `/etc/docker/daemon.json` so Arcane can patch image vulnerabilities (restarts Docker when it is not already active) |
 | `arcane_docker_daemon_json_path` | `/etc/docker/daemon.json` | Docker daemon configuration file edited when the containerd image store is enabled |
-| `arcane_version` | `v3.2.0` | Pinned `ghcr.io/getarcaneapp/manager` image tag |
+| `arcane_version` | `v3.4.2` | Pinned `ghcr.io/getarcaneapp/manager` image tag |
 | `arcane_app_url` | `http://<host-ip>:3552` | Public or LAN URL for Arcane |
 | `arcane_port` | `3552` | Host port in direct mode |
 | `arcane_base_dir` | `/opt/arcane` | Root for Compose file and secrets |
@@ -247,12 +247,12 @@ Setting the variable back to `false` does not remove the setting from `daemon.js
 | `arcane_ufw_enabled` | `true` | Enable UFW with default deny incoming and dynamic `arcane_ufw_rules` |
 | `arcane_ufw_rules` | `[]` | Dynamic list of user-supplied UFW rules |
 | `arcane_newt_enabled` | `false` | Isolate Arcane behind a Pangolin Newt connector |
-| `arcane_newt_version` | `1.20.1` | Pinned `docker.io/fosrl/newt` image tag |
+| `arcane_newt_version` | `1.22.2` | Pinned `docker.io/fosrl/newt` image tag |
 | `arcane_newt_pangolin_endpoint` | `""` | Pangolin server URL |
 | `arcane_newt_id` | `""` | Pangolin Newt site ID |
 | `arcane_newt_secret` | `""` | Pangolin Newt site secret |
 | `arcane_pangolin_client_enabled` | `false` | Run a Pangolin machine client sidecar so Arcane can reach private resources |
-| `arcane_pangolin_cli_version` | `0.23.0` | Pinned `docker.io/fosrl/pangolin-cli` image tag |
+| `arcane_pangolin_cli_version` | `0.24.3` | Pinned `docker.io/fosrl/pangolin-cli` image tag |
 | `arcane_pangolin_client_endpoint` | `arcane_newt_pangolin_endpoint` | Pangolin server URL for the machine client |
 | `arcane_pangolin_client_id` | `""` | Pangolin machine client ID |
 | `arcane_pangolin_client_secret` | `""` | Pangolin machine client secret |
@@ -265,14 +265,14 @@ Setting the variable back to `false` does not remove the setting from `daemon.js
 | `arcane_agent_install_docker` | `false` | Install Docker Engine and the Compose v2 plugin from Docker's official APT repository on Debian/Ubuntu |
 | `arcane_agent_containerd_image_store` | `false` | Enable Docker's containerd image store in `/etc/docker/daemon.json` so Arcane can patch image vulnerabilities (restarts Docker when it is not already active) |
 | `arcane_agent_docker_daemon_json_path` | `/etc/docker/daemon.json` | Docker daemon configuration file edited when the containerd image store is enabled |
-| `arcane_agent_version` | `v3.2.0` | Pinned `ghcr.io/getarcaneapp/agent` image tag |
+| `arcane_agent_version` | `v3.4.2` | Pinned `ghcr.io/getarcaneapp/agent` image tag |
 | `arcane_agent_base_dir` | `/opt/arcane-agent` | Root directory for the agent Compose file |
 | `arcane_agent_transport` | `auto` | Manager connection transport (`auto`, `websocket`, or `grpc`) |
 | `arcane_agent_token` | `""` | Enrollment token (`arc_etkn_...`) or agent API key (`arc_...`). Can be set per host in `host_vars` |
 | `arcane_agent_manager_api_url` | `""` | Arcane Manager API URL reachable from the agent |
 | `arcane_agent_extra_env` | `{}` | Optional extra environment variables passed to `arcane-agent` |
 | `arcane_agent_pangolin_enabled` | `true` | Route agent traffic through a Pangolin machine client sidecar |
-| `arcane_agent_pangolin_cli_version` | `0.23.0` | Pinned `docker.io/fosrl/pangolin-cli` image tag |
+| `arcane_agent_pangolin_cli_version` | `0.24.3` | Pinned `docker.io/fosrl/pangolin-cli` image tag |
 | `arcane_agent_network_name` | `arcane-agent-pangolin` | Dedicated Docker bridge network name for the Pangolin sidecar |
 | `arcane_agent_pangolin_endpoint` | `""` | Pangolin server URL |
 | `arcane_agent_pangolin_client_id` | `""` | Pangolin machine client ID. Set per host in `host_vars` |

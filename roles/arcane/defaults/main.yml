@@ -17,7 +17,7 @@ arcane_containerd_image_store: false
 arcane_docker_daemon_json_path: /etc/docker/daemon.json
 
 # Arcane container settings.
-arcane_version: v3.2.0
+arcane_version: v3.4.2
 arcane_base_dir: /opt/arcane
 arcane_projects_dir: /opt/docker
 arcane_builds_dir: ""
@@ -87,7 +87,7 @@ arcane_ufw_rules: []
 # Optional Pangolin Newt sidecar. When enabled, Arcane and Newt share an
 # internal Docker bridge network and publish no ports on the host.
 arcane_newt_enabled: false
-arcane_newt_version: "1.20.1"
+arcane_newt_version: "1.22.2"
 arcane_newt_pangolin_endpoint: ""
 arcane_newt_id: ""
 arcane_newt_secret: ""
@@ -98,7 +98,7 @@ arcane_newt_network_name: arcane-newt
 # Arcane shares the pangolin-client network namespace so it can reach private
 # resources directly over the WireGuard tunnel without host networking.
 arcane_pangolin_client_enabled: false
-arcane_pangolin_cli_version: "0.23.0"
+arcane_pangolin_cli_version: "0.24.3"
 arcane_pangolin_client_endpoint: "{{ arcane_newt_pangolin_endpoint }}"
 arcane_pangolin_client_id: ""
 arcane_pangolin_client_secret: ""
