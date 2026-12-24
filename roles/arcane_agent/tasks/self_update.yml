@@ -1,0 +1,59 @@
+---
+# Arcane can update the agent from the Manager, outside Ansible. These tasks stop
+# a later run from interrupting that update or reverting it.
+- name: Check for an Arcane self-update in progress
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --quiet
+      - --filter
+      - label=com.getarcaneapp.arcane.upgrader=true
+      - --filter
+      - status=running
+  register: arcane_agent_upgraders
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require that no Arcane self-update is running
+  ansible.builtin.assert:
+    that: arcane_agent_upgraders.stdout | default('') | length == 0
+    fail_msg: >-
+      An Arcane upgrader container is running. Recreating the stack now can
+      restore the old agent. Rerun after the update finishes.
+
+- name: Read the deployed Arcane Remote Agent image
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - "{{ '{{.Config.Image}}' }}"
+      - arcane-agent
+  register: arcane_agent_deployed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# An older agent cannot open a database that a newer one has migrated.
+- name: Keep a newer self-updated agent version
+  ansible.builtin.set_fact:
+    arcane_agent_effective_version: >-
+      {{ 'v' ~ deployed if deployed | length > 0 and pinned | length > 0
+         and deployed is version(pinned, '>', version_type='semver')
+         else arcane_agent_version }}
+  vars:
+    deployed: >-
+      {{ arcane_agent_deployed.stdout | default('')
+         | regex_search('(?<=^ghcr\.io/getarcaneapp/agent:v)\d+\.\d+\.\d+$') | default('', true) }}
+    pinned: >-
+      {{ arcane_agent_version | string
+         | regex_search('(?<=^v)\d+\.\d+\.\d+$') | default('', true) }}
+
+- name: Report that the deployed agent is newer than the pinned version
+  ansible.builtin.debug:
+    msg: >-
+      Keeping agent {{ arcane_agent_effective_version }}, which is newer than
+      arcane_agent_version {{ arcane_agent_version }}. Update the pin to match.
+  when: arcane_agent_effective_version != arcane_agent_version

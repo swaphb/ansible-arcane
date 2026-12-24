@@ -36,13 +36,16 @@ services:
 
 {% endif %}
   arcane-agent:
-    image: ghcr.io/getarcaneapp/agent:{{ arcane_agent_version }}
+    image: ghcr.io/getarcaneapp/agent:{{ arcane_agent_effective_version | default(arcane_agent_version) }}
     container_name: arcane-agent
     restart: unless-stopped
 {% if arcane_agent_pangolin_enabled %}
     network_mode: "service:pangolin-client"
     depends_on:
       - pangolin-client
+    labels:
+      # Self-update must not pick the sidecar whose network namespace this shares.
+      com.getarcaneapp.arcane: "true"
 {% endif %}
 {% if arcane_agent_lxc_mode %}
     pid: host

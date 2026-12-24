@@ -21,6 +21,9 @@
     group: root
     mode: "0750"
 
+- name: Protect a self-updated agent
+  ansible.builtin.import_tasks: self_update.yml
+
 - name: Render Arcane Remote Agent Docker Compose project
   ansible.builtin.template:
     src: compose.yml.j2
