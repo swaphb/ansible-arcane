@@ -200,6 +200,11 @@ def validate_agent_variant(name: str, values: dict[str, object]) -> None:
             "pangolin-client" in agent.get("depends_on", []),
             f"{name}: arcane-agent must depend_on pangolin-client",
         )
+        # Arcane 3.2.x self-update only finds an agent behind a sidecar by this label.
+        require(
+            agent.get("labels", {}).get("com.getarcaneapp.arcane") == "true",
+            f"{name}: arcane-agent needs the com.getarcaneapp.arcane label",
+        )
         if values.get("arcane_agent_pangolin_upstream_dns"):
             require("PANGOLIN_UPSTREAM_DNS" in client_env, f"{name}: PANGOLIN_UPSTREAM_DNS missing")
         if values.get("arcane_agent_pangolin_match_domains"):

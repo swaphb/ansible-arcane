@@ -125,6 +125,26 @@ sudo sh -c 'cd /opt/arcane-agent && docker compose ps -a && docker compose logs 
 
 A sidecar log line of `No olm found with that olmId` means the Pangolin server has no machine client with the configured `arcane_agent_pangolin_client_id`. Check the ID against Clients, then Machine in the Pangolin dashboard, and confirm `arcane_agent_pangolin_endpoint` is the same server where the client was created.
 
+#### Updating agents from the Manager
+
+With the Pangolin sidecar enabled, `arcane-agent` shares the sidecar's network namespace, so its hostname resolves to the sidecar. The role labels the agent `com.getarcaneapp.arcane: "true"` so that Arcane 3.2.x updates the agent and not the sidecar. Arcane 3.3.0 and later also find the agent without this label.
+
+For an agent deployed before the label was added, rerun `make agents-deploy` once, then start the update from the Manager.
+
+After a Manager-initiated update:
+
+- A later run keeps the newer agent version instead of applying an older `arcane_agent_version`, which cannot open the migrated database. Update the pin to match.
+- A run fails while the updater is still working, because recreating the stack then can restore the old agent. Rerun after it finishes.
+
+The label lookup takes the first running container that carries the label. If the same Docker host also runs another labeled container, such as an Arcane Manager, a 3.2.x agent can still select the sidecar. Set `arcane_agent_version` to `v3.3.0` or later on that host.
+
+To test the update flow on a development Docker host with no Arcane containers, run the following in `nix develop`. It takes a few minutes, mounts the Docker socket, and does not exercise the Pangolin tunnel:
+
+```bash
+python3 scripts/test-agent-self-update.py
+python3 scripts/test-agent-self-update.py --without-label   # reproduces the bug and fails
+```
+
 ## Manager deployment modes
 
 `arcane_lxc_mode` switches the manager Compose definition between Arcane's two supported host layouts:
